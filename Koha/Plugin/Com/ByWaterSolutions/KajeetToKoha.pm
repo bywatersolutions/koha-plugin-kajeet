@@ -142,6 +142,8 @@ sub after_circ_action {
     my ( $self, $params ) = @_;
 
     my $action = $params->{action};
+
+    # Action = checkout
     if ( $action eq 'checkout' ) {
         my $checkout = $params->{payload}->{checkout};
         my $checkout_item = $checkout->item;
@@ -165,7 +167,34 @@ sub after_circ_action {
             warn "Problem activating the Kajeet device: $_";
         };
     }
+    
+    # Action = renewal ( auto renewals fall into this )
+    if ( $action eq 'renewal' ) {
+        my $checkout = $params->{payload}->{checkout};
+        my $renewed_item = $checkout->item;
+        my $itemtype = $renewed_item->effective_itemtype;
 
+        return unless $self->_itemtype_is_configured($itemtype);
+
+        my $item_field = $self->retrieve_data('item_field_for_imei');
+        return unless $item_field;
+
+        my $due = dt_from_string( $checkout->date_due )->strftime('%m/%d/%Y');
+
+        try {
+            Koha::Plugin::Com::ByWaterSolutions::KajeetToKoha::BackgroundJob->new->enqueue({
+                action_type => 'renewal',
+                imei        => $renewed_item->$item_field,
+                borrower_id => $checkout->borrowernumber,
+                due_date    => $due,
+            });
+        }
+        catch {
+            warn "Problem updating the Kajeet device due date on renewal: $_";
+        };
+    }
+
+    # Action = check-in
     if ( $action eq 'checkin' ) {
         my $checkin = $params->{payload}->{checkout};
         my $checkin_item = $checkin->item;
