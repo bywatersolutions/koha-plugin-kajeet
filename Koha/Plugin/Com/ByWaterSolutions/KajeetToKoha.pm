@@ -183,7 +183,7 @@ sub after_circ_action {
 
         try {
             Koha::Plugin::Com::ByWaterSolutions::KajeetToKoha::BackgroundJob->new->enqueue({
-                action_type => 'renewal',
+                action_type => 'dueDate',
                 imei        => $renewed_item->$item_field,
                 borrower_id => $checkout->borrowernumber,
                 due_date    => $due,
